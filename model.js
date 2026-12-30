@@ -1,0 +1,20 @@
+/* Pure placement-domain functions; usable in the browser and Node tests. */
+(function(root){
+const statuses=['Applied','Shortlisted','Interview','Selected','Offered','Placed','Rejected','Declined'];
+const transitions={Applied:['Shortlisted','Rejected'],Shortlisted:['Interview','Rejected'],Interview:['Selected','Rejected'],Selected:['Offered','Rejected'],Offered:['Placed','Declined'],Placed:[],Rejected:[],Declined:[]};
+const dateOffset=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const id=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+function seed(){return {
+ students:[{id:'s1',name:'Aarav Sharma',roll:'IT001',branch:'IT',cgpa:8.4,email:'aarav@example.test',skills:'Java, SQL, JavaScript',resume:''},{id:'s2',name:'Meera Verma',roll:'CSE002',branch:'CSE',cgpa:9.1,email:'meera@example.test',skills:'Python, SQL, React',resume:''},{id:'s3',name:'Kabir Singh',roll:'ECE003',branch:'ECE',cgpa:7.2,email:'kabir@example.test',skills:'Python, C++',resume:''}],
+ companies:[{id:'c1',name:'Northstar Technologies',email:'hr@northstar.example.test'},{id:'c2',name:'Vertex Labs',email:'careers@vertex.example.test'}],
+ drives:[{id:'d1',company:'c1',title:'Software Engineer Trainee',package:6.5,min:7.5,branches:'IT, CSE',skills:'Java, SQL',deadline:dateOffset(20),description:'Develop and maintain web applications.',open:true},{id:'d2',company:'c2',title:'Data Analyst Intern',package:4.2,min:7,branches:'All',skills:'Python, SQL',deadline:dateOffset(30),description:'Work with dashboards and business data.',open:true}],
+ applications:[{id:'a1',student:'s2',drive:'d1',status:'Shortlisted',date:dateOffset(-2),interview:'',offer:''},{id:'a2',student:'s3',drive:'d2',status:'Applied',date:dateOffset(-1),interview:'',offer:''}],activity:[{text:'New demo placement workspace created.',at:new Date().toISOString()}]
+}}
+function words(s){return String(s||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean)}
+function eligible(student,drive,today=dateOffset(0)){if(!student)return 'Select a student profile';if(!drive.open||drive.deadline<today)return 'Applications are closed';if(Number(student.cgpa)<Number(drive.min))return 'Minimum CGPA '+drive.min+' required';const branches=words(drive.branches);if(!branches.includes('all')&&!branches.includes(student.branch.toLowerCase()))return 'Branch not eligible';return ''}
+function match(student,drive){const have=words(student?.skills),need=[...new Set(words(drive.skills))];return {score:need.length?Math.round(100*need.filter(s=>have.includes(s)).length/need.length):100,missing:need.filter(s=>!have.includes(s))}}
+function apply(db,student,drive){const s=db.students.find(x=>x.id===student),d=db.drives.find(x=>x.id===drive);if(!d)throw Error('Drive not found');const reason=eligible(s,d);if(reason)throw Error(reason);if(db.applications.some(a=>a.student===student&&a.drive===drive))throw Error('Already applied to this drive');const a={id:id(),student,drive,status:'Applied',date:dateOffset(0),interview:'',offer:''};db.applications.push(a);return a}
+function change(a,next,details=''){if(!transitions[a.status]?.includes(next))throw Error('Invalid status transition');if(next==='Interview'&&!details)throw Error('Interview date and time required');if(next==='Offered'&&!details.trim())throw Error('Enter offer details');if(next==='Interview')a.interview=details;if(next==='Offered')a.offer=details.trim();a.status=next;return a}
+function stats(db,apps=db.applications){return {students:db.students.length,drives:db.drives.filter(d=>d.open&&d.deadline>=dateOffset(0)).length,applications:apps.length,placed:new Set(apps.filter(a=>a.status==='Placed').map(a=>a.student)).size}}
+const api={seed,id,dateOffset,statuses,transitions,eligible,match,apply,change,stats};if(typeof module!=='undefined')module.exports=api;else root.Placement=api;
+})(globalThis);
